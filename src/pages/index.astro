@@ -1,0 +1,41 @@
+---
+import Base from "../layouts/Base.astro";
+import { UPDATES } from "../lib/site.mjs";
+import { RULES } from "../lib/scanner.mjs";
+const today = UPDATES[0];
+---
+<Base title="首页" description="能直接用的 AI 应用站：给 Agent 做体检、在浏览器本地跑 AI，数据不出你的电脑。" current="home">
+  <span class="tag">本地运行 · 输入不上传 · 零安装</span>
+  <h1>左边给 Agent 做体检，<br />右边在浏览器里跑 AI。</h1>
+  <p class="lead">前沿 AI 实验室是一个能直接用的 AI 应用站。两个工具区共享同一句承诺：你的输入只在你的浏览器里处理，不经过任何服务器。</p>
+
+  <div class="cards">
+    <a class="card" href="/doctor/">
+      <span class="tag">旗舰</span>
+      <h3>Agent 体检中心</h3>
+      <p>把 Skill、MCP 配置、AGENTS.md 丢进来，3 秒出报告：权限过大、提示注入、数据外发、硬编码密钥、规范与成本问题，带证据行号和修复建议。共 {RULES.length} 条公开规则。</p>
+      <span class="go">开始体检 →</span>
+    </a>
+    <a class="card" href="/lab/">
+      <span class="tag">WebGPU / 本地推理</span>
+      <h3>本地 AI 实验室</h3>
+      <p>不用装软件、不用传服务器，在浏览器里直接跑 AI：文档语义搜索、图片 OCR。模型在本机运行，数据不出电脑。</p>
+      <span class="go">进实验室 →</span>
+    </a>
+  </div>
+
+  <h2>今日更新 · {today.date}</h2>
+  <div class="panel">
+    <strong>{today.title}</strong>
+    <p class="note" style="margin:6px 0 0">{today.body}</p>
+    <p class="note" style="margin:8px 0 0"><a href="/changelog/">看全部更新日志 →</a></p>
+  </div>
+
+  <h2>为什么信得过</h2>
+  <ul class="tight">
+    <li><strong>断网也能用</strong>：体检引擎是纯前端规则扫描，页面加载后断网照样出报告——这是「不上传」最硬的证明。</li>
+    <li><strong>规则公开</strong>：<a href="/doctor/rules/">全部 {RULES.length} 条规则</a>可查，口径与开源 CLI 工具 agentcheck 一致，宁可漏报不误报。</li>
+    <li><strong>证据脱敏</strong>：报告永不输出密钥明文，只报键名与行号。</li>
+    <li><strong>每天更新</strong>：单日加扫描规则、双日加本地工具，更新记录在<a href="/changelog/">日志墙</a>。</li>
+  </ul>
+</Base>

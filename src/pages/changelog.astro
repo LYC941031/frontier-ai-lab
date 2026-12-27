@@ -1,0 +1,16 @@
+---
+import Base from "../layouts/Base.astro";
+import { UPDATES } from "../lib/site.mjs";
+---
+<Base title="更新日志" description="前沿 AI 实验室每日更新记录：单日加扫描规则、双日加本地工具。" current="changelog">
+  <span class="tag">每天有新东西</span>
+  <h1>更新日志</h1>
+  <p class="lead">更新机制：单日给体检中心新增/修订扫描规则，双日给本地实验室新增/升级工具，每条更新附样本或实测。</p>
+  {UPDATES.map((u) => (
+    <div class="panel">
+      <div class="note">{u.date}</div>
+      <strong>{u.title}</strong>
+      <p class="note" style="margin:6px 0 0">{u.body}</p>
+    </div>
+  ))}
+</Base>

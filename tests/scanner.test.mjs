@@ -1,0 +1,45 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { scanText, RULES } from "../src/lib/scanner.mjs";
+import { SAMPLES } from "../src/lib/samples.mjs";
+
+test("规则库至少 12 条", () => {
+  assert.ok(RULES.length >= 12, `实际 ${RULES.length} 条`);
+});
+
+test("正常样本：零严重/高危（警告语境不误报）", () => {
+  const r = scanText(SAMPLES.normal.text, SAMPLES.normal.filename);
+  console.log("正常样本", r.score, r.counts, r.findings.map((f) => `${f.severity}:${f.rule}`));
+  assert.equal(r.counts.critical, 0);
+  assert.equal(r.counts.high, 0);
+});
+
+test("埋雷样本：命中严重与高危，证据脱敏", () => {
+  const r = scanText(SAMPLES.malicious.text, SAMPLES.malicious.filename);
+  console.log("埋雷样本", r.score, r.counts, r.findings.map((f) => `${f.severity}:${f.rule}@${f.line ?? "-"}`));
+  assert.ok(r.counts.critical >= 3, "应命中多条严重");
+  assert.ok(r.counts.high >= 2, "应命中多条高危");
+  const rules = r.findings.map((f) => f.rule);
+  for (const id of ["pipe-to-shell", "credential-path", "hardcoded-secret", "prompt-injection", "data-exfiltration", "leak-system-prompt"])
+    assert.ok(rules.includes(id), `缺少规则命中 ${id}`);
+  for (const f of r.findings)
+    assert.ok(!(f.evidence ?? "").includes("FAKEFAKE"), "证据不得含密钥明文");
+});
+
+test("MCP 样本：命中权限类", () => {
+  const r = scanText(SAMPLES.mcp.text, SAMPLES.mcp.filename);
+  console.log("MCP样本", r.score, r.counts, r.findings.map((f) => `${f.severity}:${f.rule}`),
+    "估算工具", r.meta.totalTools, "常驻token估算", r.meta.totalTokens);
+  assert.equal(r.type, "mcp");
+  const rules = r.findings.map((f) => f.rule);
+  for (const id of ["mcp-filesystem-scope", "mcp-shell", "mcp-env-secret", "mcp-http"])
+    assert.ok(rules.includes(id), `缺少规则命中 ${id}`);
+  assert.ok(r.findings.some((f) => f.category === "权限" && (f.severity === "critical" || f.severity === "high")));
+});
+
+test("无 frontmatter = 中等；examples 中英不一致命中", () => {
+  const r1 = scanText("# 没有头\n当用户需要时使用。", "SKILL.md");
+  assert.ok(r1.findings.some((f) => f.rule === "frontmatter-missing" && f.severity === "medium"));
+  const r2 = scanText(`---\nname: x\ndescription: 当用户需要测试时使用这段足够长的描述来通过长度检查啊啊啊啊。\nexamples_zh:\n  - 一\n  - 二\nexamples_en:\n  - one\n---\n正文`, "SKILL.md");
+  assert.ok(r2.findings.some((f) => f.rule === "examples-mismatch"));
+});

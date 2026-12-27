@@ -1,0 +1,94 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+<Base title="图片 OCR" description="上传图片在浏览器本地识别中英文文字，图片不上传，结果可复制。" current="lab">
+  <span class="tag">工具 02 · 本地运行</span>
+  <h1>图片 OCR</h1>
+  <p class="lead">上传一张带文字的图片，在浏览器本地识别中英文。图片不上传服务器。</p>
+
+  <div class="panel">
+    <strong>先说清成本</strong>
+    <ul class="tight" style="margin:8px 0 0">
+      <li>识别引擎 Tesseract.js（Wasm）+ 中文简体/英文语言包，<strong>首次使用下载约 15–20MB</strong>，之后浏览器缓存；下载的是引擎和语言包，你的图片不出本机。</li>
+      <li>适合截图、文档照片等印刷体文字；手写体、艺术字、低清图片效果有限，识别结果请人工核对。</li>
+      <li>若网络挡住 CDN，页面会明确报加载失败，不会假装识别。</li>
+    </ul>
+  </div>
+
+  <div class="row">
+    <label class="btn" for="img">选择图片</label>
+    <input type="file" id="img" accept="image/*" hidden />
+    <span class="note" id="status">未选择图片</span>
+  </div>
+  <img class="preview" id="preview" alt="待识别图片预览" hidden />
+  <div class="row">
+    <button class="btn" id="run" disabled>开始识别</button>
+    <button class="btn ghost" id="copy" disabled>复制结果</button>
+  </div>
+  <label><strong>识别结果</strong></label>
+  <textarea id="result" placeholder="识别出的文字会出现在这里，可直接编辑……" style="min-height:160px;font-family:inherit"></textarea>
+  <p class="note"><a href="/lab/">← 回实验室</a></p>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let imageFile = null;
+    let worker = null;
+
+    $("img").addEventListener("change", (e) => {
+      imageFile = e.target.files[0] ?? null;
+      if (!imageFile) return;
+      $("preview").src = URL.createObjectURL(imageFile);
+      $("preview").hidden = false;
+      $("run").disabled = false;
+      $("status").textContent = `${imageFile.name}（${(imageFile.size / 1024).toFixed(0)}KB），点「开始识别」`;
+    });
+
+    async function loadTesseract() {
+      if (window.Tesseract) return window.Tesseract;
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+        s.onload = resolve;
+        s.onerror = () => reject(new Error("CDN 加载失败"));
+        document.head.appendChild(s);
+      });
+      return window.Tesseract;
+    }
+
+    $("run").addEventListener("click", async () => {
+      if (!imageFile) return;
+      const btn = $("run");
+      btn.disabled = true;
+      try {
+        if (!worker) {
+          $("status").textContent = "首次使用：正在下载识别引擎与中英语言包（约 15–20MB）……";
+          const Tesseract = await loadTesseract();
+          worker = await Tesseract.createWorker(["chi_sim", "eng"], 1, {
+            logger: (m) => {
+              if (m.status === "recognizing text")
+                $("status").textContent = `识别中 ${Math.round(m.progress * 100)}%`;
+            },
+          });
+        }
+        $("status").textContent = "识别中……";
+        const t0 = performance.now();
+        const { data } = await worker.recognize(imageFile);
+        const secs = ((performance.now() - t0) / 1000).toFixed(1);
+        $("result").value = data.text.trim();
+        $("copy").disabled = !data.text.trim();
+        $("status").textContent = data.text.trim()
+          ? `识别完成，用时 ${secs} 秒（本机实测）。结果请人工核对。`
+          : "没识别出文字，换一张更清晰的印刷体图片试试。";
+      } catch (err) {
+        $("status").textContent = `识别失败：${err.message ?? err}。可能是网络挡住 CDN，稍后重试。`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("copy").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("result").value);
+      $("status").textContent = "已复制到剪贴板。";
+    });
+  </script>
+</Base>

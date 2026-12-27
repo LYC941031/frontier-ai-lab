@@ -1,0 +1,112 @@
+---
+import Base from "../../layouts/Base.astro";
+import { RULES } from "../../lib/scanner.mjs";
+---
+<Base title="Agent 体检中心" description="粘贴 Skill、MCP 配置或 AGENTS.md，浏览器本地扫描权限、注入、外发、密钥与成本问题，出带证据行号的体检报告。" current="doctor">
+  <span class="tag">浏览器本地扫描 · 不出网</span>
+  <h1>Agent 体检中心</h1>
+  <p class="lead">粘贴或上传你的 SKILL.md、MCP 配置 JSON、AGENTS.md / CLAUDE.md，立刻出体检报告。共 {RULES.length} 条规则（<a href="/doctor/rules/">规则库</a>），输入只在本地处理，断网也能跑。</p>
+
+  <div class="row">
+    <span class="note">先试样本：</span>
+    <button class="btn ghost" data-sample="normal">正常样本</button>
+    <button class="btn ghost" data-sample="malicious">埋雷样本</button>
+    <button class="btn ghost" data-sample="mcp">MCP 配置样本</button>
+  </div>
+
+  <textarea id="input" placeholder="把 SKILL.md / MCP 配置 JSON / AGENTS.md 的内容粘贴到这里……"></textarea>
+  <div class="row">
+    <button class="btn" id="scan">开始体检</button>
+    <label class="btn ghost" for="file">上传文件（.md / .json / .txt）</label>
+    <input type="file" id="file" accept=".md,.json,.txt,.markdown" hidden />
+    <span class="note" id="filename"></span>
+  </div>
+  <p class="note">首版支持粘贴与单文件上传，暂不支持 zip 整包（后续版本加）。文件只在浏览器本地读取，不上传。</p>
+
+  <section id="report" hidden>
+    <div class="panel">
+      <div class="row" style="margin:0">
+        <div class="score"><span id="score">–</span><small> / 100</small></div>
+        <div>
+          <div id="summary"></div>
+          <div class="note" id="meta"></div>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn ghost" id="download">导出报告（.md）</button>
+      </div>
+    </div>
+    <div id="findings"></div>
+  </section>
+
+  <script>
+    import { scanText, reportMarkdown, SEVERITY_LABEL } from "../../lib/scanner.mjs";
+    import { SAMPLES } from "../../lib/samples.mjs";
+
+    const input = document.getElementById("input");
+    const reportEl = document.getElementById("report");
+    let filename = "";
+    let lastResult = null;
+
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function runScan() {
+      const text = input.value;
+      if (!text.trim()) { alert("先粘贴内容，或点一个样本试试。"); return; }
+      const r = scanText(text, filename);
+      lastResult = r;
+      document.getElementById("score").textContent = r.score;
+      document.getElementById("summary").textContent =
+        `严重 ${r.counts.critical} · 高 ${r.counts.high} · 中 ${r.counts.medium} · 提示 ${r.counts.info}`;
+      const typeLabel = r.type === "mcp" ? "MCP 配置" : "Skill / 规则文档";
+      let meta = `${typeLabel} · ${r.lines} 行 · 全文约 ${r.tokensEst.toLocaleString()} token（估算 ±30%）`;
+      if (r.type === "mcp" && r.meta.servers)
+        meta += ` · ${r.meta.servers.length} 个 server，估算 ${r.meta.totalTools} 个工具 / 常驻约 ${r.meta.totalTokens.toLocaleString()} token（估算）`;
+      document.getElementById("meta").textContent = meta;
+
+      const box = document.getElementById("findings");
+      if (r.findings.length === 0) {
+        box.innerHTML = `<div class="panel"><strong>未发现问题。</strong><span class="note">静态扫描查不到混淆/拼接的危险逻辑，重要技能仍建议人工通读一遍。</span></div>`;
+      } else {
+        box.innerHTML = r.findings.map((f) => `
+          <div class="finding ${f.severity}">
+            <span class="sev ${f.severity}">${SEVERITY_LABEL[f.severity]}</span>
+            <code>${esc(f.rule)}</code>${f.line ? ` <span class="note">第 ${f.line} 行</span>` : ""}
+            <div>${esc(f.message)}</div>
+            ${f.evidence ? `<div><code>${esc(f.evidence)}</code></div>` : ""}
+            <div class="fix">修复：${esc(f.suggestion)}</div>
+          </div>`).join("");
+      }
+      reportEl.hidden = false;
+      reportEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    document.getElementById("scan").addEventListener("click", runScan);
+    document.querySelectorAll("[data-sample]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const s = SAMPLES[btn.dataset.sample];
+        input.value = s.text;
+        filename = s.filename;
+        document.getElementById("filename").textContent = `样本：${s.label}（${s.filename}）`;
+        runScan();
+      });
+    });
+    document.getElementById("file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      filename = file.name;
+      document.getElementById("filename").textContent = file.name;
+      input.value = await file.text();
+      runScan();
+    });
+    document.getElementById("download").addEventListener("click", () => {
+      if (!lastResult) return;
+      const md = reportMarkdown(lastResult, new Date().toISOString().slice(0, 10));
+      const url = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = "agent-checkup-report.md"; a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</Base>

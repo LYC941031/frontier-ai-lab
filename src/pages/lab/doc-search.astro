@@ -1,0 +1,145 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+<Base title="本地文档语义搜索" description="粘贴多段文本，在浏览器本地用一句话搜出最相关的段落，文本不上传。" current="lab">
+  <span class="tag">工具 01 · 本地运行</span>
+  <h1>本地文档语义搜索</h1>
+  <p class="lead">粘贴文档（段落之间空一行），再用一句话提问，本地算出最相关的段落。文本不上传。</p>
+
+  <div class="panel">
+    <strong>两种模式，如实标注</strong>
+    <ul class="tight" style="margin:8px 0 0">
+      <li><strong>本地算法版（默认）</strong>：TF-IDF + 中文字符二元组余弦相似度，零下载、即开即用，适合关键词与近义表达不多的场景。</li>
+      <li><strong>Embedding 模型版（可选）</strong>：Transformers.js 加载 Xenova/all-MiniLM-L6-v2 量化模型（约 23MB，首次下载后浏览器缓存），WebGPU 优先、Wasm 兜底；英文语义效果好，中文为弱项，页面会标注实际跑的是哪种。</li>
+    </ul>
+  </div>
+
+  <label><strong>文档文本</strong></label>
+  <textarea id="doc" placeholder="粘贴多段文本，段落之间空一行……"></textarea>
+  <div class="row">
+    <button class="btn ghost" id="demo">填入示例文档</button>
+    <span class="note" id="chunk-count"></span>
+  </div>
+  <label><strong>你的问题</strong></label>
+  <input type="text" id="query" placeholder="例如：怎么退货退款？" />
+  <div class="row">
+    <button class="btn" id="search">本地搜索</button>
+    <button class="btn ghost" id="load-model">加载模型版（约 23MB）</button>
+    <span class="note" id="status">当前模式：本地算法版</span>
+  </div>
+  <div id="results"></div>
+  <p class="note"><a href="/lab/">← 回实验室</a></p>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    const DEMO = [
+      "退货政策：商品签收后 7 天内可申请无理由退货，退款原路返回，3 个工作日内到账。定制商品不支持退货。",
+      "发货时效：工作日 16 点前下单当天发货，偏远地区顺延 1 到 2 天，节假日以公告为准。",
+      "保修说明：整机保修一年，电池保修半年，人为损坏不在保修范围内，可付费维修。",
+      "会员积分：消费 1 元积 1 分，积分可抵扣现金，100 分抵 1 元，每年年底清零。",
+      "发票开具：下单时填写抬头，电子发票在确认收货后发送到邮箱，企业票需提供税号。",
+    ].join("\n\n");
+    $("demo").addEventListener("click", () => { $("doc").value = DEMO; $("query").value = "怎么退货退款？"; updateCount(); });
+
+    function chunks() {
+      return $("doc").value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean).slice(0, 200);
+    }
+    function updateCount() {
+      const n = chunks().length;
+      $("chunk-count").textContent = n ? `已切分 ${n} 段` : "";
+    }
+    $("doc").addEventListener("input", updateCount);
+
+    // ---- 本地算法版：词 + 中文字符二元组 TF-IDF ----
+    function tokenize(text) {
+      const lower = text.toLowerCase();
+      const tokens = lower.match(/[a-z0-9]+/g) ?? [];
+      const cjk = lower.replace(/[^一-鿿]/g, "");
+      for (let i = 0; i + 1 < cjk.length; i++) tokens.push(cjk.slice(i, i + 2));
+      for (const ch of cjk) tokens.push(ch);
+      return tokens;
+    }
+    function tfidfRank(docs, query) {
+      const docTokens = docs.map(tokenize);
+      const df = new Map();
+      for (const ts of docTokens) for (const t of new Set(ts)) df.set(t, (df.get(t) ?? 0) + 1);
+      const idf = (t) => Math.log((docs.length + 1) / ((df.get(t) ?? 0) + 1)) + 1;
+      const vec = (ts) => {
+        const m = new Map();
+        for (const t of ts) m.set(t, (m.get(t) ?? 0) + idf(t));
+        const norm = Math.sqrt([...m.values()].reduce((a, v) => a + v * v, 0)) || 1;
+        for (const [k, v] of m) m.set(k, v / norm);
+        return m;
+      };
+      const qv = vec(tokenize(query));
+      return docTokens.map((ts, i) => {
+        const dv = vec(ts);
+        let sim = 0;
+        for (const [t, v] of qv) sim += v * (dv.get(t) ?? 0);
+        return { i, sim };
+      }).sort((a, b) => b.sim - a.sim);
+    }
+
+    // ---- 模型版（可选，CDN 动态加载） ----
+    let extractor = null, modelMode = false;
+    $("load-model").addEventListener("click", async () => {
+      const btn = $("load-model");
+      btn.disabled = true;
+      $("status").textContent = "正在加载 Transformers.js 与模型（约 23MB，首次下载）……";
+      try {
+        const { pipeline } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm");
+        try {
+          extractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", { device: "webgpu", dtype: "q8" });
+          $("status").textContent = "当前模式：Embedding 模型版（WebGPU）";
+        } catch {
+          extractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", { dtype: "q8" });
+          $("status").textContent = "当前模式：Embedding 模型版（Wasm，WebGPU 不可用已降级）";
+        }
+        modelMode = true;
+        btn.textContent = "模型版已加载";
+      } catch (err) {
+        $("status").textContent = "模型加载失败（网络或浏览器不支持），继续用本地算法版。";
+        btn.disabled = false;
+      }
+    });
+
+    async function modelRank(docs, query) {
+      const embed = async (texts) => {
+        const out = await extractor(texts, { pooling: "mean", normalize: true });
+        return out.tolist();
+      };
+      const [qv] = await embed([query]);
+      const dvs = await embed(docs);
+      return dvs.map((dv, i) => ({
+        i, sim: dv.reduce((a, v, j) => a + v * qv[j], 0),
+      })).sort((a, b) => b.sim - a.sim);
+    }
+
+    $("search").addEventListener("click", async () => {
+      const docs = chunks();
+      const query = $("query").value.trim();
+      if (!docs.length || !query) { alert("先粘贴文档并写下问题，或点「填入示例文档」。"); return; }
+      const btn = $("search");
+      btn.disabled = true;
+      try {
+        const ranked = modelMode ? await modelRank(docs, query) : tfidfRank(docs, query);
+        const modeLabel = modelMode ? "Embedding 模型版" : "本地算法版（TF-IDF）";
+        $("results").innerHTML =
+          `<h2>最相关的段落 <span class="note">（${modeLabel}，相似度 0–1）</span></h2>` +
+          ranked.slice(0, 5).map(({ i, sim }) => `
+            <div class="result-item">
+              <span class="sim">${sim.toFixed(3)}</span>
+              <span class="note">第 ${i + 1} 段</span>
+              <div>${esc(docs[i])}</div>
+            </div>`).join("");
+      } catch (err) {
+        $("results").innerHTML = `<div class="panel">搜索失败：${esc(err.message ?? err)}。可刷新后用本地算法版重试。</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</Base>

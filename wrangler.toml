@@ -1,0 +1,6 @@
+# Cloudflare Workers Static Assets — Frontier AI Lab (lab.aiunlockhub.com)
+name = "frontier-ai-lab"
+compatibility_date = "2026-12-27"
+
+[assets]
+directory = "./dist"

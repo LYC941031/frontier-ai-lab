@@ -1,0 +1,28 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+<Base title="本地 AI 实验室" description="在浏览器本地跑 AI：文档语义搜索、图片 OCR，模型在本机运行，数据不出电脑。" current="lab">
+  <span class="tag">WebGPU / Wasm · 数据不出机</span>
+  <h1>本地 AI 实验室</h1>
+  <p class="lead">不用装软件、不用传服务器，AI 直接在你的浏览器里跑。每个工具都标注模型体积与首次下载量，跑不动就如实说，不假装。</p>
+
+  <div class="cards">
+    <a class="card" href="/lab/doc-search/">
+      <span class="tag">工具 01</span>
+      <h3>本地文档语义搜索</h3>
+      <p>粘贴多段文本，用一句话搜出最相关的段落。默认本地算法版即开即用，可选加载 embedding 模型版（约 23MB，首次下载后缓存）。</p>
+      <span class="go">打开工具 →</span>
+    </a>
+    <a class="card" href="/lab/ocr/">
+      <span class="tag">工具 02</span>
+      <h3>图片 OCR</h3>
+      <p>上传图片，本地识别中英文文字，结果可复制。识别引擎与中文语言包首次使用时下载（约 15–20MB），图片不上传。</p>
+      <span class="go">打开工具 →</span>
+    </a>
+  </div>
+
+  <div class="panel">
+    <strong>接下来轮换新增</strong>
+    <p class="note" style="margin:6px 0 0">语音转写（Whisper 小模型）、本地小模型对话、抠图、翻译（优先浏览器内置 AI API，零下载）。每天更新一个工具或一条体检规则，见<a href="/changelog/">更新日志</a>。</p>
+  </div>
+</Base>

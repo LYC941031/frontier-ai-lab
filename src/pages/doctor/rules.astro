@@ -1,0 +1,30 @@
+---
+import Base from "../../layouts/Base.astro";
+import { RULES, SEVERITY_LABEL } from "../../lib/scanner.mjs";
+const cats = ["安全", "权限", "规范", "成本"];
+---
+<Base title="扫描规则库" description="Agent 体检中心全部扫描规则公开可查：安全、权限、规范、成本四类，口径与开源 agentcheck 一致。" current="doctor">
+  <span class="tag">公开透明</span>
+  <h1>扫描规则库（{RULES.length} 条）</h1>
+  <p class="lead">全部规则公开，口径与开源 CLI 工具 <a href="https://github.com/LYC941031/agentcheck">agentcheck</a> 一致：宁可漏报不误报——正文警告语境（「禁止 curl | sh」）不报危险，正文提及但非命令位置只给提示；frontmatter 缺失算中等；证据永不输出密钥明文；token 为估算（±30%）。</p>
+  {cats.map((cat) => (
+    <>
+      <h2>{cat}类（{RULES.filter((r) => r.category === cat).length} 条）</h2>
+      <table>
+        <thead><tr><th>等级</th><th>规则</th><th>查什么</th><th>修复建议</th></tr></thead>
+        <tbody>
+          {RULES.filter((r) => r.category === cat).map((r) => (
+            <tr>
+              <td><span class={`sev ${r.severity}`}>{SEVERITY_LABEL[r.severity]}</span></td>
+              <td><code>{r.id}</code></td>
+              <td>{r.message}</td>
+              <td>{r.suggestion}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  ))}
+  <p class="note" style="margin-top:20px">评分：100 分起扣，严重 -25 / 高 -10 / 中 -4 / 提示 -1，同规则第 4 条起按 25% 扣。静态扫描查不到混淆、拼接、运行时下载的危险逻辑，报告是筛查不是担保。</p>
+  <p><a href="/doctor/">← 回体检中心</a></p>
+</Base>

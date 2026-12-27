@@ -1,0 +1,33 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="关于与口径" description="前沿 AI 实验室的定位、隐私口径、扫描评分方法与已知局限。" current="about">
+  <span class="tag">口径与隐私</span>
+  <h1>关于前沿 AI 实验室</h1>
+  <p class="lead">一个能直接用的 AI 应用站：Agent 体检中心 + 浏览器本地 AI 实验室。独立产品，不做资讯、不做榜单。</p>
+
+  <h2>隐私口径</h2>
+  <ul class="tight">
+    <li>体检输入、文档文本、图片全部在你的浏览器本地处理，<strong>不上传任何服务器</strong>；页面加载完成后断网，体检与本地算法搜索照样可用。</li>
+    <li>本地 AI 工具首次使用会从 CDN 下载模型/引擎文件（页面明示体积），下载的是工具本身，不是你的数据。</li>
+    <li>本站不装追踪输入内容的脚本；统计只看访问次数层级。</li>
+  </ul>
+
+  <h2>体检口径</h2>
+  <ul class="tight">
+    <li>规则与开源 CLI 工具 <a href="https://github.com/LYC941031/agentcheck">agentcheck</a> 同源：宁可漏报不误报，正文警告语境不报危险；frontmatter/name/description 缺失算中等（跨代理通用规范要求）。</li>
+    <li>评分 100 分起扣：严重 -25 / 高 -10 / 中 -4 / 提示 -1，同规则第 4 条起按 25% 扣。</li>
+    <li>证据永不输出密钥明文；token 与工具数为估算（±30%），只作量级参考。</li>
+    <li>静态扫描查不到混淆、字符串拼接、运行时下载的危险逻辑——报告是筛查，不是安全担保。</li>
+  </ul>
+
+  <h2>已知局限（首版）</h2>
+  <ul class="tight">
+    <li>体检首版支持粘贴与单文件（.md/.json/.txt），暂不支持 zip 整包与整目录扫描；整目录请用 CLI 版 agentcheck。</li>
+    <li>文档语义搜索默认本地算法版；可选 embedding 模型版英文效果好、中文为弱项，页面会标注实际模式。</li>
+    <li>OCR 适合印刷体，手写与低清图片效果有限，结果请人工核对。</li>
+  </ul>
+
+  <h2>每天更新</h2>
+  <p>单日加扫描规则、双日加本地工具，记录在<a href="/changelog/">更新日志</a>。姊妹项目：<a href="https://aiunlockhub.com">AI Unlock Hub</a>。</p>
+</Base>
