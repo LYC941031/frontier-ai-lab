@@ -5,19 +5,26 @@ import { RULES } from "../lib/scanner.mjs";
 const today = UPDATES[0];
 ---
 <Base title="首页" description="能直接用的 AI 应用站：给 Agent 做体检、在浏览器本地跑 AI，数据不出你的电脑。" current="home">
-  <span class="tag">本地运行 · 输入不上传 · 零安装</span>
-  <h1>左边给 Agent 做体检，<br />右边在浏览器里跑 AI。</h1>
-  <p class="lead">前沿 AI 实验室是一个能直接用的 AI 应用站。两个工具区共享同一句承诺：你的输入只在你的浏览器里处理，不经过任何服务器。</p>
+  <section class="hero">
+    <span class="tag">本地运行 · 输入不上传 · 零安装</span>
+    <h1>左边给 Agent <span class="hl">做体检</span>，<br />右边在浏览器里<span class="hl">跑 AI</span>。</h1>
+    <p class="lead">前沿 AI 实验室是一个能直接用的 AI 应用站。两个工具区共享同一句承诺：你的输入只在你的浏览器里处理，不经过任何服务器。</p>
+    <div class="stats" aria-label="站点现状">
+      <div><b>{RULES.length}</b><span>条体检规则</span></div>
+      <div><b>3</b><span>个本地 AI 工具</span></div>
+      <div><b>0</b><span>次输入上传</span></div>
+    </div>
+  </section>
 
   <div class="cards">
     <a class="card" href="/doctor/">
-      <span class="tag">旗舰</span>
+      <span class="num" aria-hidden="true">01</span><span class="tag">旗舰</span>
       <h3>Agent 体检中心</h3>
       <p>把 Skill、MCP 配置、AGENTS.md 丢进来，3 秒出报告：权限过大、提示注入、数据外发、硬编码密钥、规范与成本问题，带证据行号和修复建议。共 {RULES.length} 条公开规则。</p>
       <span class="go">开始体检 →</span>
     </a>
     <a class="card" href="/lab/">
-      <span class="tag">WebGPU / 本地推理</span>
+      <span class="num" aria-hidden="true">02</span><span class="tag">WebGPU / 本地推理</span>
       <h3>本地 AI 实验室</h3>
       <p>不用装软件、不用传服务器，在浏览器里直接跑 AI：文档语义搜索、图片 OCR、本地翻译。模型在本机运行，数据不出电脑。</p>
       <span class="go">进实验室 →</span>

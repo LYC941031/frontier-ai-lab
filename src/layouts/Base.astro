@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 const { title, description, current } = Astro.props;
+const fullTitle = `${title}｜前沿 AI 实验室 Frontier AI Lab`;
 const nav = [
   ["/", "首页", "home"],
   ["/doctor/", "Agent 体检中心", "doctor"],
@@ -14,14 +15,14 @@ const nav = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}｜前沿 AI 实验室 Frontier AI Lab</title>
+    <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23ffd400'/%3E%3Ctext x='50' y='68' font-size='58' font-weight='bold' text-anchor='middle' fill='%23141414'%3E前%3C/text%3E%3C/svg%3E" />
   </head>
   <body>
     <header class="site">
       <div class="wrap bar">
-        <a class="logo" href="/"><span class="dot">前沿</span> AI 实验室<span class="en">Frontier AI Lab</span></a>
+        <a class="logo" href="/" aria-label="前沿 AI 实验室首页"><span class="mark" aria-hidden="true">前</span><span class="wordmark">前沿 AI 实验室<span class="en">Frontier AI Lab</span></span></a>
         <nav class="main">
           {nav.map(([href, label, key]) => (
             <a href={href} aria-current={current === key ? "page" : undefined}>{label}</a>
