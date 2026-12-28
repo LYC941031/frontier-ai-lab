@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 ---
-<Base title="本地 AI 实验室" description="在浏览器本地跑 AI：文档语义搜索、图片 OCR，模型在本机运行，数据不出电脑。" current="lab">
+<Base title="本地 AI 实验室" description="在浏览器本地跑 AI：文档语义搜索、图片 OCR、本地翻译，模型在本机运行，数据不出电脑。" current="lab">
   <span class="tag">WebGPU / Wasm · 数据不出机</span>
   <h1>本地 AI 实验室</h1>
   <p class="lead">不用装软件、不用传服务器，AI 直接在你的浏览器里跑。每个工具都标注模型体积与首次下载量，跑不动就如实说，不假装。</p>
@@ -19,10 +19,16 @@ import Base from "../../layouts/Base.astro";
       <p>上传图片，本地识别中英文文字，结果可复制。识别引擎与中文语言包首次使用时下载（约 15–20MB），图片不上传。</p>
       <span class="go">打开工具 →</span>
     </a>
+    <a class="card" href="/lab/translate/">
+      <span class="tag">工具 03</span>
+      <h3>本地翻译</h3>
+      <p>用 Chrome 内置 AI 在本机翻译，源语言可自动检测，合同邮件不出电脑。语言包首次按语言对下载（数十 MB 量级）后缓存；不支持的浏览器如实标注、无服务器兜底。</p>
+      <span class="go">打开工具 →</span>
+    </a>
   </div>
 
   <div class="panel">
     <strong>接下来轮换新增</strong>
-    <p class="note" style="margin:6px 0 0">语音转写（Whisper 小模型）、本地小模型对话、抠图、翻译（优先浏览器内置 AI API，零下载）。每天更新一个工具或一条体检规则，见<a href="/changelog/">更新日志</a>。</p>
+    <p class="note" style="margin:6px 0 0">语音转写（Whisper 小模型）、本地小模型对话、抠图。每天更新一个工具或一条体检规则，见<a href="/changelog/">更新日志</a>。</p>
   </div>
 </Base>

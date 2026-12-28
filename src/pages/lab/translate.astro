@@ -1,0 +1,139 @@
+---
+import Base from "../../layouts/Base.astro";
+const LANGS = [
+  ["zh", "中文"], ["en", "英语"], ["ja", "日语"], ["ko", "韩语"],
+  ["fr", "法语"], ["de", "德语"], ["es", "西班牙语"], ["ru", "俄语"],
+  ["pt", "葡萄牙语"], ["it", "意大利语"], ["ar", "阿拉伯语"], ["hi", "印地语"],
+];
+---
+<Base title="本地翻译" description="用浏览器内置 AI 在本机翻译文本，文字不上传；不支持的浏览器如实标注，不走服务器兜底。" current="lab">
+  <span class="tag">工具 03 · 本地运行</span>
+  <h1>本地翻译</h1>
+  <p class="lead">粘贴文字，在你自己的浏览器里翻译，不经过任何服务器——合同、邮件、内部文档也能翻。</p>
+
+  <div class="panel">
+    <strong>先说清成本与边界</strong>
+    <ul class="tight" style="margin:8px 0 0">
+      <li>引擎是 <strong>Chrome 内置 Translator API</strong>（桌面版 Chrome 138 起稳定），模型在你电脑上跑，<strong>原文不出本机</strong>。</li>
+      <li><strong>首次下载量</strong>：每个语言对首次使用时由 Chrome 下载语言包（数十 MB 量级，确切体积浏览器不对外暴露，本页不编造数字），之后缓存复用；下载的是语言包，不是你的文字。</li>
+      <li>不支持的浏览器（Firefox / Safari / 多数手机浏览器）<strong>没有服务器兜底</strong>——宁可如实说跑不了，也不把你的文字发出去。换桌面版 Chrome 即可用。</li>
+      <li>源语言可「自动检测」（同样是浏览器内置 LanguageDetector，本机运行）；检测不准时手动选。</li>
+    </ul>
+  </div>
+
+  <div class="row">
+    <label>源语言
+      <select id="src">
+        <option value="auto" selected>自动检测</option>
+        {LANGS.map(([code, name]) => <option value={code}>{name}</option>)}
+      </select>
+    </label>
+    <button class="btn ghost" id="swap" title="交换源与目标语言">⇄ 交换</button>
+    <label>目标语言
+      <select id="dst">
+        {LANGS.map(([code, name]) => <option value={code} selected={code === "zh"}>{name}</option>)}
+      </select>
+    </label>
+    <span class="note" id="support">正在检测浏览器支持情况……</span>
+  </div>
+
+  <label><strong>原文</strong></label>
+  <textarea id="input" placeholder="粘贴要翻译的文字……" style="min-height:160px;font-family:inherit"></textarea>
+  <div class="row">
+    <button class="btn" id="run">本地翻译</button>
+    <button class="btn ghost" id="demo">填入示例</button>
+    <span class="note" id="count"></span>
+    <span class="note" id="status"></span>
+  </div>
+  <label><strong>译文</strong></label>
+  <textarea id="output" placeholder="译文会出现在这里，可直接编辑……" style="min-height:160px;font-family:inherit"></textarea>
+  <div class="row">
+    <button class="btn ghost" id="copy" disabled>复制译文</button>
+  </div>
+  <p class="note"><a href="/lab/">← 回实验室</a></p>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const NAMES = { zh: "中文", en: "英语", ja: "日语", ko: "韩语", fr: "法语", de: "德语",
+      es: "西班牙语", ru: "俄语", pt: "葡萄牙语", it: "意大利语", ar: "阿拉伯语", hi: "印地语" };
+    const hasTranslator = "Translator" in self;
+    const hasDetector = "LanguageDetector" in self;
+
+    $("support").textContent = hasTranslator
+      ? `本浏览器支持内置翻译${hasDetector ? "与语言检测" : "（无语言检测，源语言请手动选）"}。`
+      : "本浏览器不支持内置翻译 API（需桌面版 Chrome 138+）。本页不走服务器兜底，文字不会被发出去。";
+    if (!hasTranslator) $("run").disabled = true;
+
+    $("input").addEventListener("input", () => {
+      const n = $("input").value.length;
+      $("count").textContent = n ? `${n} 字` : "";
+    });
+    $("demo").addEventListener("click", () => {
+      $("input").value = "The quick brown fox jumps over the lazy dog. Local AI keeps your text on your own computer.";
+      $("src").value = "auto"; $("dst").value = "zh";
+      $("input").dispatchEvent(new Event("input"));
+    });
+    $("swap").addEventListener("click", () => {
+      if ($("src").value === "auto") { $("status").textContent = "自动检测模式下不能交换，先手动选源语言。"; return; }
+      [$("src").value, $("dst").value] = [$("dst").value, $("src").value];
+      if ($("output").value) { $("input").value = $("output").value; $("output").value = ""; }
+    });
+
+    const monitor = (label) => (m) => m.addEventListener("downloadprogress", (e) => {
+      $("status").textContent = `首次使用：Chrome 正在下载${label} ${Math.round((e.loaded ?? 0) * 100)}%……`;
+    });
+
+    async function detect(text) {
+      if (!hasDetector) throw new Error("本浏览器无语言检测，请手动选源语言");
+      const avail = await LanguageDetector.availability();
+      if (avail === "unavailable") throw new Error("语言检测不可用，请手动选源语言");
+      const detector = await LanguageDetector.create({ monitor: monitor("语言检测模型") });
+      try {
+        const [top] = await detector.detect(text);
+        if (!top || top.detectedLanguage === "und") throw new Error("没检测出语言，请手动选源语言");
+        return top;
+      } finally { detector.destroy?.(); }
+    }
+
+    $("run").addEventListener("click", async () => {
+      const text = $("input").value.trim();
+      if (!text) { $("status").textContent = "先粘贴原文，或点「填入示例」。"; return; }
+      const btn = $("run");
+      btn.disabled = true;
+      try {
+        let src = $("src").value;
+        const dst = $("dst").value;
+        if (src === "auto") {
+          $("status").textContent = "正在本机检测语言……";
+          const top = await detect(text);
+          src = top.detectedLanguage.split("-")[0];
+          $("status").textContent = `检测为${NAMES[src] ?? src}（置信度 ${Math.round(top.confidence * 100)}%），翻译中……`;
+        }
+        if (src === dst) { $("output").value = text; $("status").textContent = "源与目标同语言，原文即译文。"; return; }
+        const avail = await Translator.availability({ sourceLanguage: src, targetLanguage: dst });
+        if (avail === "unavailable")
+          throw new Error(`${NAMES[src] ?? src} → ${NAMES[dst] ?? dst} 这一对浏览器暂不支持，换个语言对试试`);
+        if (avail === "downloadable" || avail === "downloading")
+          $("status").textContent = "首次使用这一语言对：Chrome 正在下载语言包……";
+        const translator = await Translator.create({
+          sourceLanguage: src, targetLanguage: dst,
+          monitor: monitor(`${NAMES[src] ?? src}→${NAMES[dst] ?? dst} 语言包`),
+        });
+        try {
+          const t0 = performance.now();
+          $("output").value = await translator.translate(text);
+          const secs = ((performance.now() - t0) / 1000).toFixed(1);
+          $("copy").disabled = !$("output").value;
+          $("status").textContent = `翻译完成（${NAMES[src] ?? src} → ${NAMES[dst] ?? dst}，本机用时 ${secs} 秒，原文未上传）。`;
+        } finally { translator.destroy?.(); }
+      } catch (err) {
+        $("status").textContent = `翻译失败：${err.message ?? err}。本页没有服务器兜底，文字没有被发出去。`;
+      } finally { btn.disabled = !hasTranslator; }
+    });
+
+    $("copy").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("output").value);
+      $("status").textContent = "译文已复制。";
+    });
+  </script>
+</Base>
