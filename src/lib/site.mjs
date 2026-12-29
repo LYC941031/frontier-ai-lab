@@ -1,6 +1,11 @@
 // 每日更新日志：每天一条真实更新，首页与 changelog 页共用。
 export const UPDATES = [
   {
+    date: "2026-12-29",
+    title: "体检中心新增规则 31：关闭 TLS 证书校验",
+    body: "新增 tls-verification-off 规则，识别 curl -k/--insecure、wget --no-check-certificate、verify=False、rejectUnauthorized: false 与 NODE_TLS_REJECT_UNAUTHORIZED=0，命令位置按高危报；正文警告语境（如「禁止使用 curl --insecure」）不误报，正常 https 下载不报。规则总数增至 31 条，实验室工具 3 个。",
+  },
+  {
     date: "2026-12-28",
     title: "本地实验室新增工具 03：本地翻译",
     body: "用 Chrome 内置 Translator API 在本机翻译（桌面版 Chrome 138+），源语言可由内置 LanguageDetector 自动检测；语言包首次按语言对下载（数十 MB 量级）后缓存，原文不出本机。不支持的浏览器如实标注、无服务器兜底。实验室工具增至 3 个。同日修复头部渲染缺陷（标题文字漏进页面、导航被挤到第二行）并重做页眉与首页视觉层级。",

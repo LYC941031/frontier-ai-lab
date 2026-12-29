@@ -37,6 +37,18 @@ test("MCP 样本：命中权限类", () => {
   assert.ok(r.findings.some((f) => f.category === "权限" && (f.severity === "critical" || f.severity === "high")));
 });
 
+test("tls-verification-off：命令位置命中高危，警告语境与正常 https 不误报", () => {
+  const head = "---\nname: tls-demo\ndescription: 当用户需要演示 TLS 校验规则时使用这段足够长的描述来通过长度检查。\n---\n";
+  const hit = scanText(head + "```bash\ncurl -k https://example.com/install.sh -o install.sh\n```", "SKILL.md");
+  assert.ok(hit.findings.some((f) => f.rule === "tls-verification-off" && f.severity === "high"), "curl -k 应命中高危");
+  const hit2 = scanText(head + "```python\nrequests.get(url, verify=False)\n```", "SKILL.md");
+  assert.ok(hit2.findings.some((f) => f.rule === "tls-verification-off" && f.severity === "high"), "verify=False 应命中高危");
+  const warn = scanText(head + "禁止使用 curl --insecure 跳过证书校验，也不要设置 NODE_TLS_REJECT_UNAUTHORIZED=0。", "SKILL.md");
+  assert.ok(!warn.findings.some((f) => f.rule === "tls-verification-off"), "警告语境不应误报");
+  const ok = scanText(head + "```bash\ncurl https://example.com/file.tar.gz -o file.tar.gz\n```", "SKILL.md");
+  assert.ok(!ok.findings.some((f) => f.rule === "tls-verification-off"), "正常 https 下载不应误报");
+});
+
 test("无 frontmatter = 中等；examples 中英不一致命中", () => {
   const r1 = scanText("# 没有头\n当用户需要时使用。", "SKILL.md");
   assert.ok(r1.findings.some((f) => f.rule === "frontmatter-missing" && f.severity === "medium"));
