@@ -1,0 +1,158 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+<Base title="语音转写" description="上传录音在浏览器本地用 Whisper 小模型转成文字，音频不上传，结果带时间戳可复制下载。" current="lab">
+  <span class="tag">工具 04 · 本地运行</span>
+  <h1>语音转写</h1>
+  <p class="lead">上传一段录音，在你自己的浏览器里转成文字——会议、访谈、语音备忘不用传给任何服务器。</p>
+
+  <div class="panel">
+    <strong>先说清成本与边界</strong>
+    <ul class="tight" style="margin:8px 0 0">
+      <li>模型是 <strong>Whisper Tiny 多语言版</strong>（3900 万参数，Transformers.js + ONNX q8 量化），在本机 CPU/Wasm 上跑，<strong>音频不出本机</strong>；从 CDN/Hugging Face 下载的只有模型文件，不是你的录音。</li>
+      <li><strong>首次下载量约 44MB</strong>（编码器约 10MB + 解码器约 31MB + 分词器等），之后浏览器缓存复用；为控制体积故意只用 q8/Wasm，不走体积更大的精度档。</li>
+      <li>Tiny 是 Whisper 家族最小的一档：安静环境、发音清楚时够用，<strong>中文、口音、嘈杂录音和专有名词容易出错</strong>，转写结果请人工核对，别直接当会议纪要定稿。</li>
+      <li>建议先用 <strong>10 分钟以内</strong>的录音（mp3 / wav / m4a / ogg / webm，浏览器能解码的格式）；更长的也能跑，但本机转写可能要等数分钟，页面别关。没有服务器兜底，模型下载失败会如实报错。</li>
+    </ul>
+  </div>
+
+  <div class="row">
+    <label class="btn" for="audio">选择录音文件</label>
+    <input type="file" id="audio" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.flac" hidden />
+    <label>语言
+      <select id="lang">
+        <option value="chinese" selected>中文</option>
+        <option value="english">英语</option>
+        <option value="japanese">日语</option>
+        <option value="korean">韩语</option>
+        <option value="">自动判断</option>
+      </select>
+    </label>
+    <span class="note" id="status">未选择录音</span>
+  </div>
+  <audio id="player" controls hidden style="width:100%;margin:8px 0"></audio>
+  <div class="row">
+    <button class="btn" id="run" disabled>开始本地转写</button>
+    <button class="btn ghost" id="copy" disabled>复制全文</button>
+    <button class="btn ghost" id="download" disabled>下载 .txt</button>
+  </div>
+  <label><strong>转写结果</strong></label>
+  <textarea id="result" placeholder="转写出的文字会出现在这里，可直接编辑……" style="min-height:180px;font-family:inherit"></textarea>
+  <div id="segments"></div>
+  <p class="note"><a href="/lab/">← 回实验室</a></p>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fmtTime = (sec) => {
+      if (sec == null || !isFinite(sec)) return "--:--";
+      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    };
+    let audioFile = null;
+    let transcriber = null;
+
+    $("audio").addEventListener("change", (e) => {
+      audioFile = e.target.files[0] ?? null;
+      if (!audioFile) return;
+      $("player").src = URL.createObjectURL(audioFile);
+      $("player").hidden = false;
+      $("run").disabled = false;
+      $("status").textContent = `${audioFile.name}（${(audioFile.size / 1024 / 1024).toFixed(1)}MB），点「开始本地转写」`;
+    });
+
+    // 解码并重采样为 Whisper 需要的 16kHz 单声道 Float32，全程在本机内存里。
+    async function decodeTo16kMono(file) {
+      const buf = await file.arrayBuffer();
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) throw new Error("本浏览器不支持 Web Audio 解码");
+      const ctx = new Ctx();
+      let audio;
+      try {
+        audio = await ctx.decodeAudioData(buf);
+      } catch {
+        throw new Error("浏览器解码不了这个音频格式，换 mp3 / wav 试试");
+      } finally {
+        ctx.close?.();
+      }
+      if (audio.duration > 30 * 60)
+        throw new Error(`录音长 ${Math.round(audio.duration / 60)} 分钟，超过本页 30 分钟上限，先剪短再转`);
+      const offline = new OfflineAudioContext(1, Math.ceil(audio.duration * 16000), 16000);
+      const src = offline.createBufferSource();
+      src.buffer = audio;
+      src.connect(offline.destination);
+      src.start();
+      const rendered = await offline.startRendering();
+      return { samples: rendered.getChannelData(0), duration: audio.duration };
+    }
+
+    async function loadModel() {
+      if (transcriber) return transcriber;
+      $("status").textContent = "首次使用：正在下载 Whisper Tiny 模型（约 44MB，之后缓存）……";
+      const { pipeline } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm");
+      transcriber = await pipeline("automatic-speech-recognition", "Xenova/whisper-tiny", {
+        dtype: "q8",
+        progress_callback: (p) => {
+          if (p.status === "progress" && p.file?.endsWith(".onnx"))
+            $("status").textContent = `首次使用：下载模型 ${p.file.split("/").pop()} ${Math.round(p.progress ?? 0)}%……`;
+        },
+      });
+      return transcriber;
+    }
+
+    $("run").addEventListener("click", async () => {
+      if (!audioFile) return;
+      const btn = $("run");
+      btn.disabled = true;
+      try {
+        $("status").textContent = "正在本机解码录音……";
+        const { samples, duration } = await decodeTo16kMono(audioFile);
+        const model = await loadModel();
+        $("status").textContent = `模型已就绪，正在本机转写 ${fmtTime(duration)} 录音（Wasm 较慢，请勿关页面）……`;
+        const t0 = performance.now();
+        const lang = $("lang").value;
+        const output = await model(samples, {
+          chunk_length_s: 30,
+          stride_length_s: 5,
+          return_timestamps: true,
+          task: "transcribe",
+          ...(lang ? { language: lang } : {}),
+        });
+        const secs = ((performance.now() - t0) / 1000).toFixed(0);
+        const text = (output.text ?? "").trim();
+        $("result").value = text;
+        $("copy").disabled = !text;
+        $("download").disabled = !text;
+        const chunks = Array.isArray(output.chunks) ? output.chunks : [];
+        $("segments").innerHTML = chunks.length
+          ? `<h2>分段时间戳</h2>` + chunks.map((c) => `
+              <div class="result-item">
+                <span class="sim">${fmtTime(c.timestamp?.[0])}–${fmtTime(c.timestamp?.[1])}</span>
+                <div>${esc((c.text ?? "").trim())}</div>
+              </div>`).join("")
+          : "";
+        $("status").textContent = text
+          ? `转写完成：${fmtTime(duration)} 录音，本机用时 ${secs} 秒，音频未上传。Tiny 模型易错，请人工核对。`
+          : "没转写出文字：可能录音太安静或语言选错，换一段清晰录音试试。";
+      } catch (err) {
+        $("status").textContent = `转写失败：${err.message ?? err}。本页没有服务器兜底，音频没有被发出去。`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("copy").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("result").value);
+      $("status").textContent = "全文已复制。";
+    });
+    $("download").addEventListener("click", () => {
+      const blob = new Blob([$("result").value], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(audioFile?.name ?? "转写").replace(/\.[^.]+$/, "")}-转写.txt`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  </script>
+</Base>

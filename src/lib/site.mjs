@@ -1,6 +1,11 @@
 // 每日更新日志：每天一条真实更新，首页与 changelog 页共用。
 export const UPDATES = [
   {
+    date: "2026-12-30",
+    title: "本地实验室新增工具 04：语音转写",
+    body: "上传录音（mp3/wav/m4a 等、30 分钟内），用 Whisper Tiny 多语言版（3900 万参数、q8 量化）在浏览器本机转成带分段时间戳的文字，可复制与下载 .txt。模型首次下载约 44MB 后缓存，音频不出本机、无服务器兜底；Tiny 是最小档，中文/口音/嘈杂录音易错，页面已明示请人工核对。实验室工具增至 4 个，体检规则 31 条。",
+  },
+  {
     date: "2026-12-29",
     title: "体检中心新增规则 31：关闭 TLS 证书校验",
     body: "新增 tls-verification-off 规则，识别 curl -k/--insecure、wget --no-check-certificate、verify=False、rejectUnauthorized: false 与 NODE_TLS_REJECT_UNAUTHORIZED=0，命令位置按高危报；正文警告语境（如「禁止使用 curl --insecure」）不误报，正常 https 下载不报。规则总数增至 31 条，实验室工具 3 个。",
