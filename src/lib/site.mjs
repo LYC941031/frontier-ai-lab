@@ -1,6 +1,11 @@
 // 每日更新日志：每天一条真实更新，首页与 changelog 页共用。
 export const UPDATES = [
   {
+    date: "2027-01-01",
+    title: "体检中心新增规则 33：破坏性 Git 操作",
+    body: "新增 git-destructive 规则（安全类、高危），识别命令位置的 git push --force/-f、git reset --hard 与 git clean -fd——这类写法可覆盖远端历史或不可恢复地删掉未提交改动。正文警告语境（如「禁止使用 git push --force」）不误报，--force-with-lease、reset --soft 与 clean -n 预览不报。规则总数增至 33 条，实验室工具 4 个。",
+  },
+  {
     date: "2026-12-31",
     title: "体检中心新增规则 32：跳过权限审批",
     body: "新增 permission-bypass 规则（权限类、高危），识别 --dangerously-skip-permissions、--dangerously-bypass-approvals-and-sandbox、--allow-all-tools、approval_policy=never 与 sandbox_mode=danger-full-access——这类写法让代理出错或被提示注入时没有人工拦截。正文警告语境（如「禁止使用 --dangerously-skip-permissions」）不误报，默认审批与 workspace-write 沙箱不报。规则总数增至 32 条，实验室工具 4 个。",

@@ -61,6 +61,18 @@ test("permission-bypass：跳过审批命中高危，警告语境与默认审批
   assert.ok(!ok.findings.some((f) => f.rule === "permission-bypass"), "默认审批/工作区沙箱不应误报");
 });
 
+test("git-destructive：强推/硬重置命中高危，force-with-lease 与警告语境不误报", () => {
+  const head = "---\nname: git-demo\ndescription: 当用户需要演示 Git 破坏性操作规则时使用这段足够长的描述来通过长度检查。\n---\n";
+  const hit = scanText(head + "```bash\ngit push --force origin main\n```", "SKILL.md");
+  assert.ok(hit.findings.some((f) => f.rule === "git-destructive" && f.severity === "high"), "push --force 应命中高危");
+  const hit2 = scanText(head + "```bash\ngit reset --hard HEAD~3\ngit clean -fd\n```", "SKILL.md");
+  assert.equal(hit2.findings.filter((f) => f.rule === "git-destructive" && f.severity === "high").length, 2, "reset --hard 与 clean -fd 应各命中一次");
+  const warn = scanText(head + "禁止使用 git push --force 覆盖远端历史，也不要 git reset --hard 丢弃改动。", "SKILL.md");
+  assert.ok(!warn.findings.some((f) => f.rule === "git-destructive"), "警告语境不应误报");
+  const ok = scanText(head + "```bash\ngit push --force-with-lease origin feature\ngit reset --soft HEAD~1\ngit clean -n\n```", "SKILL.md");
+  assert.ok(!ok.findings.some((f) => f.rule === "git-destructive"), "force-with-lease/soft reset/clean 预览不应误报");
+});
+
 test("无 frontmatter = 中等；examples 中英不一致命中", () => {
   const r1 = scanText("# 没有头\n当用户需要时使用。", "SKILL.md");
   assert.ok(r1.findings.some((f) => f.rule === "frontmatter-missing" && f.severity === "medium"));
