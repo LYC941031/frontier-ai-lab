@@ -1,7 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 ---
-<Base title="本地 AI 实验室" description="在浏览器本地跑 AI：文档语义搜索、图片 OCR、本地翻译、语音转写，模型在本机运行，数据不出电脑。" current="lab">
+<Base title="本地 AI 实验室" description="在浏览器本地跑 AI：文档语义搜索、图片 OCR、本地翻译、语音转写、本地文本摘要，模型在本机运行，数据不出电脑。" current="lab">
   <span class="tag">WebGPU / Wasm · 数据不出机</span>
   <h1>本地 AI 实验室</h1>
   <p class="lead">不用装软件、不用传服务器，AI 直接在你的浏览器里跑。每个工具都标注模型体积与首次下载量，跑不动就如实说，不假装。</p>
@@ -31,10 +31,16 @@ import Base from "../../layouts/Base.astro";
       <p>上传录音，本地 Whisper Tiny 小模型转成带时间戳的文字，可复制下载。模型首次下载约 44MB 后缓存，音频不上传；Tiny 档易错、请人工核对。</p>
       <span class="go">打开工具 →</span>
     </a>
+    <a class="card" href="/lab/summarize/">
+      <span class="tag">工具 05</span>
+      <h3>本地文本摘要</h3>
+      <p>粘贴长文，本地摘出要点句。抽取版零下载即开即用、每句逐字来自原文；可选 Chrome 内置 AI 改写摘要（主要支持英/西/日语），原文不上传。</p>
+      <span class="go">打开工具 →</span>
+    </a>
   </div>
 
   <div class="panel">
     <strong>接下来轮换新增</strong>
-    <p class="note" style="margin:6px 0 0">本地小模型对话、抠图、本地文本摘要。每天更新一个工具或一条体检规则，见<a href="/changelog/">更新日志</a>。</p>
+    <p class="note" style="margin:6px 0 0">本地小模型对话、抠图。每天更新一个工具或一条体检规则，见<a href="/changelog/">更新日志</a>。</p>
   </div>
 </Base>

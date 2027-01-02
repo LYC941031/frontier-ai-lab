@@ -1,0 +1,117 @@
+---
+import Base from "../../layouts/Base.astro";
+---
+<Base title="本地文本摘要" description="粘贴长文在本机摘出要点句：抽取式算法零下载即开即用，可选 Chrome 内置 AI 改写式摘要，原文不上传。" current="lab">
+  <span class="tag">工具 05 · 本地运行</span>
+  <h1>本地文本摘要</h1>
+  <p class="lead">粘贴一篇长文，在你自己的浏览器里摘出要点——内部纪要、合同、长邮件不用传给任何服务器。</p>
+
+  <div class="panel">
+    <strong>先说清成本与边界</strong>
+    <ul class="tight" style="margin:8px 0 0">
+      <li><strong>默认抽取版：零下载、零模型。</strong>纯本地算法按词频与位置给每句打分、避开近重复句，摘要的每一句都逐字摘自原文——不会改写，也不会编造原文没有的话。代价是它只会「摘句」，读起来不如人写的摘要顺。</li>
+      <li><strong>可选改写版：Chrome 内置 Summarizer API</strong>（桌面版 Chrome 138+），模型在你电脑上跑、<strong>原文不出本机</strong>；首次使用由 Chrome 下载内置模型（体积浏览器不对外暴露，本页不编造数字）后缓存。注意：该 API 目前主要支持英语/西班牙语/日语，<strong>中文原文可能被拒绝</strong>，失败时如实报错并保留抽取版结果。</li>
+      <li>两种模式都<strong>没有服务器兜底</strong>，原文不会被发出去。抽取版适合快速抓主旨，重要结论请回原文核对上下文。</li>
+    </ul>
+  </div>
+
+  <label><strong>原文</strong></label>
+  <textarea id="input" placeholder="粘贴要摘要的长文（建议 300 字以上，太短摘不出层次）……" style="min-height:180px;font-family:inherit"></textarea>
+  <div class="row">
+    <label>摘几句
+      <select id="count">
+        <option value="3">3 句</option>
+        <option value="5" selected>5 句</option>
+        <option value="8">8 句</option>
+      </select>
+    </label>
+    <button class="btn" id="run">生成本地摘要</button>
+    <button class="btn ghost" id="ai" disabled>Chrome 内置 AI 改写摘要</button>
+    <button class="btn ghost" id="demo">填入示例</button>
+    <span class="note" id="status">正在检测浏览器支持情况……</span>
+  </div>
+  <label><strong>摘要</strong></label>
+  <textarea id="output" placeholder="摘要会出现在这里，可直接编辑……" style="min-height:140px;font-family:inherit"></textarea>
+  <div id="meta"></div>
+  <div class="row">
+    <button class="btn ghost" id="copy" disabled>复制摘要</button>
+  </div>
+  <p class="note"><a href="/lab/">← 回实验室</a></p>
+
+  <script>
+    import { extractiveSummary } from "../../lib/summarize.mjs";
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const hasSummarizer = "Summarizer" in self;
+
+    $("status").textContent = hasSummarizer
+      ? "抽取版即开即用；本浏览器还支持 Chrome 内置 AI 改写摘要（主要支持英/西/日语）。"
+      : "抽取版即开即用（零下载）；本浏览器不支持 Chrome 内置摘要 API，没有服务器兜底，原文不会被发出去。";
+    $("ai").disabled = !hasSummarizer;
+
+    $("demo").addEventListener("click", () => {
+      $("input").value = [
+        "本地运行是这个实验室的第一原则，输入不离开用户电脑。",
+        "今天天气不错，适合出门散步。",
+        "本地运行意味着模型在浏览器里计算，原文不需要上传服务器。",
+        "隐私敏感的合同和邮件因此可以在本机处理，数据不出电脑。",
+        "本地运行的代价是首次要下载模型，体积必须在页面上明示。",
+        "楼下新开了一家面馆，味道还行。",
+        "总之，本地运行用一次下载换长期隐私，适合处理敏感文本。",
+      ].join("");
+      $("status").textContent = "示例已填入，点「生成本地摘要」看看它会不会避开天气和面馆。";
+    });
+
+    $("run").addEventListener("click", () => {
+      const text = $("input").value.trim();
+      if (!text) { $("status").textContent = "先粘贴原文，或点「填入示例」。"; return; }
+      const t0 = performance.now();
+      const r = extractiveSummary(text, Number($("count").value));
+      if (!r.sentences.length) { $("status").textContent = "没切出完整句子，原文太短或没有标点。"; return; }
+      $("output").value = r.summary;
+      $("copy").disabled = false;
+      $("meta").innerHTML =
+        `<p class="note">原文 ${r.totalSentences} 句 → 摘 ${r.sentences.length} 句，压缩到约 ${Math.round(r.compression * 100)}%，本机用时 ${Math.round(performance.now() - t0)} 毫秒，原文未上传。` +
+        (r.keywords.length ? ` 高频词：${r.keywords.map(esc).join("、")}。` : "") + `</p>` +
+        r.sentences.map((s) => `<div class="result-item"><span class="sim">第 ${s.index + 1} 句</span><div>${esc(s.text)}</div></div>`).join("");
+      $("status").textContent = "抽取完成：每一句都逐字来自原文，没有改写。";
+    });
+
+    $("ai").addEventListener("click", async () => {
+      const text = $("input").value.trim();
+      if (!text) { $("status").textContent = "先粘贴原文，或点「填入示例」。"; return; }
+      const btn = $("ai");
+      btn.disabled = true;
+      try {
+        const opts = { type: "tldr", format: "plain-text", length: "medium" };
+        const avail = await Summarizer.availability(opts);
+        if (avail === "unavailable")
+          throw new Error("本机内置摘要模型不可用（可能不支持这台设备或原文语言）");
+        if (avail === "downloadable" || avail === "downloading")
+          $("status").textContent = "首次使用：Chrome 正在下载内置摘要模型……";
+        const summarizer = await Summarizer.create({
+          ...opts,
+          monitor: (m) => m.addEventListener("downloadprogress", (e) => {
+            $("status").textContent = `首次使用：Chrome 下载内置模型 ${Math.round((e.loaded ?? 0) * 100)}%……`;
+          }),
+        });
+        try {
+          const t0 = performance.now();
+          const out = await summarizer.summarize(text);
+          $("output").value = out;
+          $("copy").disabled = !out;
+          $("meta").innerHTML = "";
+          $("status").textContent = `改写摘要完成（Chrome 内置模型，本机用时 ${((performance.now() - t0) / 1000).toFixed(1)} 秒，原文未上传）。改写可能丢细节，重要结论回原文核对。`;
+        } finally { summarizer.destroy?.(); }
+      } catch (err) {
+        $("status").textContent = `内置 AI 摘要失败：${err.message ?? err}。该 API 目前主要支持英/西/日语，中文原文请用抽取版；原文没有被发出去。`;
+      } finally { btn.disabled = !hasSummarizer; }
+    });
+
+    $("copy").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("output").value);
+      $("status").textContent = "摘要已复制。";
+    });
+  </script>
+</Base>
